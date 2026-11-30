@@ -296,7 +296,7 @@ Deno.serve(async req => {
 
     const { data: site, error: siteError } = await supabaseAdmin
       .from("sites")
-      .select("id, name, status, organisation_id, active_template_version, deriv_mode, platform_deriv_app_id, requested_markup_rate")
+      .select("id, name, status, organisation_id, active_template_id, active_template_version, deriv_mode, platform_deriv_app_id, requested_markup_rate")
       .eq("id", domainRecord.site_id)
       .eq("status", "active")
       .maybeSingle();
@@ -456,7 +456,13 @@ Deno.serve(async req => {
     return json({
       schemaVersion: 1,
       tenantId: site.organisation_id,
-      template: { id: "deriv-bot", version: site.active_template_version || "1.0.0" },
+      // Previously hardcoded to "deriv-bot". A site now says which template it is
+      // built from; deriv-bot stays the fallback for rows written before the
+      // column existed, so no existing site changes identity here.
+      template: {
+        id: site.active_template_id || "deriv-bot",
+        version: site.active_template_version || "1.0.0",
+      },
       site: {
         id: site.id,
         name: settings?.site_name || site.name,
