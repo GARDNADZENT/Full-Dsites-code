@@ -157,6 +157,19 @@ export const getDomainConfig = (): DomainConfig => {
                 best_bots: 'bestBots',
                 copy_trading: 'copyTrading',
                 percentage_tool: 'percentageTool',
+                // TradersPulse keys. The runtime config from public-site-config
+                // is camelCase while these lookups are snake_case, so without
+                // these aliases every new tab resolved to its fallback and could
+                // never be switched on -- the flag would be set in the database
+                // and emitted correctly, and still do nothing.
+                ai_bots: 'aiBots',
+                ai_developer: 'aiDeveloper',
+                dtrader: 'dtrader',
+                tick_pulse: 'tickPulse',
+                calculator: 'calculator',
+                digits_analysis: 'digitsAnalysis',
+                hybrid_bots: 'hybridBots',
+                trade_pulse: 'tradePulse',
             };
             return tool?.enabled ?? runtime.features?.[key] ?? runtime.features?.[aliases[key]] ?? fallback;
         };

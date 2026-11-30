@@ -82,4 +82,49 @@ describe('TradersPulse tab flags', () => {
         // comboTrades is the one original flag that ships off.
         expect(features.comboTrades).toBe(false);
     });
+    // The runtime config from public-site-config is camelCase, but getDomainConfig
+    // looks flags up by snake_case key with an alias table. Without an alias for
+    // these keys every new tab silently resolved to its fallback: the database
+    // said on, the edge function emitted on, and the pane was still hidden. This
+    // pins the camelCase path so the alias table cannot drift again.
+    it('resolves the camelCase keys the edge function actually emits', async () => {
+        const features = await loadSite({
+            aiBots: true,
+            dtrader: true,
+            tickPulse: true,
+            calculator: true,
+            digitsAnalysis: true,
+            hybridBots: true,
+            aiDeveloper: false,
+            copyTrading: false,
+            tradePulse: false,
+        });
+
+        expect(features.aiBots).toBe(true);
+        expect(features.dtrader).toBe(true);
+        expect(features.tickPulse).toBe(true);
+        expect(features.calculator).toBe(true);
+        expect(features.digitsAnalysis).toBe(true);
+        expect(features.hybridBots).toBe(true);
+        expect(features.aiDeveloper).toBe(false);
+        expect(features.copyTrading).toBe(false);
+        expect(features.tradePulse).toBe(false);
+    });
+
+    // A site whose config omits the features block entirely must not gain a tab.
+    // The loader is asserted to have actually loaded, so this cannot pass by the
+    // config failing to load and everything falling back to defaults.
+    it('keeps every tab off for a site configured before the preset existed', async () => {
+        (global.fetch as jest.Mock) = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => baseConfig(),
+        });
+        const loaded = await initializeRuntimeSiteConfig();
+        expect(loaded?.template.id).toBe('traderspulse');
+
+        const features = getDomainFeatures();
+        for (const flag of TRADERSPULSE_FLAGS) {
+            expect({ flag, enabled: features[flag] }).toEqual({ flag, enabled: false });
+        }
+    });
 });
