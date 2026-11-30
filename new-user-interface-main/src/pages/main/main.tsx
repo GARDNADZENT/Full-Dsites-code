@@ -57,6 +57,9 @@ import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
 const Tutorial = lazy(() => import('../tutorials'));
+// TradersPulse panes. Kept lazy so a site that has not enabled one never pays
+// for it in the initial download.
+const RiskCalculator = lazy(() => import('../calculator'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -116,6 +119,12 @@ const AppWrapper = observer(() => {
      * showing a brand-new pane to existing traders would be a surprise release.
      * `false` therefore means "this site has not opted in", not "you turned it
      * off" — the flag is only meaningful on sites that enabled it.
+     *
+     * The panes below are written as `cond ? <div/> : null`. The four original
+     * panes use `cond && <div/>`, which widens the Tabs `label` prop to
+     * `false | Element` against its ReactElement type — four of the app's
+     * pre-existing errors. A JSX comment cannot be nested among these children
+     * either, since it evaluates to undefined, so notes go here instead.
      */
     const isTradersPulseTabVisible: Record<number, boolean> = {
         [DBOT_TABS.AI_BOTS]: isDomainFeatureEnabled('aiBots'),
@@ -619,6 +628,27 @@ const AppWrapper = observer(() => {
                                     </Suspense>
                                 </div>
                             </div>
+                            {isTradersPulseTabVisible[DBOT_TABS.CALCULATOR] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <svg width='15' height='15' viewBox='0 0 24 24' fill='none'>
+                                                <path d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 4v4h10V6H7zm0 6v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2zM7 16v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2z' />
+                                            </svg>
+                                            <Localize i18n_default_text='Calculator' />
+                                        </>
+                                    }
+                                    id='id-calculator'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading calculator...')} />
+                                        }
+                                    >
+                                        <RiskCalculator />
+                                    </Suspense>
+                                </div>
+                            ) : null}
                         </Tabs>
                         {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}
                     </div>
