@@ -79,6 +79,16 @@ export type SiteFeaturesInput = Pick<
   | "best_bots"
   | "copy_trading"
   | "percentage_tool"
+  // TradersPulse preset tabs. Every one is nullable in the table and defaults to
+  // null, which the runtime treats as "this site has not opted in".
+  | "ai_bots"
+  | "ai_developer"
+  | "dtrader"
+  | "tick_pulse"
+  | "calculator"
+  | "digits_analysis"
+  | "hybrid_bots"
+  | "trade_pulse"
 >;
 
 export type SitePageInput = Pick<

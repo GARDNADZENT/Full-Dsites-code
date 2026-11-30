@@ -117,6 +117,16 @@ const emptyFeatures: SiteFeaturesInput = {
   best_bots: true,
   copy_trading: false,
   percentage_tool: false,
+  // TradersPulse preset tabs, all off by default, matching the runtime's own
+  // fallback. Null and false mean the same thing here: not opted in.
+  ai_bots: false,
+  ai_developer: false,
+  dtrader: false,
+  tick_pulse: false,
+  calculator: false,
+  digits_analysis: false,
+  hybrid_bots: false,
+  trade_pulse: false,
 };
 
 const emptyDerivApp: SiteDerivAppInput = {
@@ -153,6 +163,16 @@ const featureItems: Array<{ key: keyof SiteFeaturesInput; label: string }> = [
   { key: "copy_trading", label: "Copy Trading" },
   { key: "percentage_tool", label: "Percentage Tool" },
   { key: "print_popups", label: "Print Popups" },
+  // TradersPulse preset. Listed after the original set so the existing toggles
+  // keep their positions on the page.
+  { key: "ai_bots", label: "AI Bots" },
+  { key: "ai_developer", label: "AI Developer" },
+  { key: "dtrader", label: "DTrader (TradersPulse)" },
+  { key: "tick_pulse", label: "TickPulse" },
+  { key: "calculator", label: "Risk Calculator" },
+  { key: "digits_analysis", label: "Digits Analysis" },
+  { key: "hybrid_bots", label: "Hybrid Bots" },
+  { key: "trade_pulse", label: "TradePulse (journey planner)" },
 ];
 
 const SiteRuntimeConfig = () => {
@@ -326,6 +346,14 @@ const SiteRuntimeConfig = () => {
       best_bots: data.features?.best_bots ?? true,
       copy_trading: data.features?.copy_trading ?? false,
       percentage_tool: data.features?.percentage_tool ?? false,
+      ai_bots: data.features?.ai_bots ?? false,
+      ai_developer: data.features?.ai_developer ?? false,
+      dtrader: data.features?.dtrader ?? false,
+      tick_pulse: data.features?.tick_pulse ?? false,
+      calculator: data.features?.calculator ?? false,
+      digits_analysis: data.features?.digits_analysis ?? false,
+      hybrid_bots: data.features?.hybrid_bots ?? false,
+      trade_pulse: data.features?.trade_pulse ?? false,
     });
 
     setPagesForm(
