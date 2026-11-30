@@ -106,11 +106,35 @@ const AppWrapper = observer(() => {
     const show_scanner = isDomainFeatureEnabled('scanner');
     const show_auto_trades = isDomainFeatureEnabled('autoTrades');
     const show_combo = isDomainFeatureEnabled('comboTrades');
+
+    /**
+     * Per-site tab visibility for the TradersPulse tabs.
+     *
+     * The original four flags above are DomainFeatureFlags, a closed set. The
+     * appended tabs need one rule each and must default to OFF: a site that was
+     * configured before these tabs existed has no opinion about them, and
+     * showing a brand-new pane to existing traders would be a surprise release.
+     * `false` therefore means "this site has not opted in", not "you turned it
+     * off" — the flag is only meaningful on sites that enabled it.
+     */
+    const isTradersPulseTabVisible: Record<number, boolean> = {
+        [DBOT_TABS.AI_BOTS]: isDomainFeatureEnabled('aiBots'),
+        [DBOT_TABS.AI_DEVELOPER]: isDomainFeatureEnabled('aiDeveloper'),
+        [DBOT_TABS.DTRADER]: isDomainFeatureEnabled('dtrader'),
+        [DBOT_TABS.TICK_PULSE]: isDomainFeatureEnabled('tickPulse'),
+        [DBOT_TABS.COPY_TRADING]: isDomainFeatureEnabled('copyTrading'),
+        [DBOT_TABS.CALCULATOR]: isDomainFeatureEnabled('calculator'),
+        [DBOT_TABS.DIGITS_ANALYSIS]: isDomainFeatureEnabled('digitsAnalysis'),
+        [DBOT_TABS.HYBRID_BOTS]: isDomainFeatureEnabled('hybridBots'),
+        [DBOT_TABS.TRADE_PULSE]: isDomainFeatureEnabled('tradePulse'),
+    };
+
     const isMainTabVisible = (tab_index: number) => {
         if (tab_index === BOT_IDEAS) return show_bot_ideas;
         if (tab_index === SCANNER_TAB) return show_scanner;
         if (tab_index === AUTO_TRADES) return show_auto_trades;
         if (tab_index === COMBO) return show_combo;
+        if (tab_index in isTradersPulseTabVisible) return isTradersPulseTabVisible[tab_index] === true;
         return true;
     };
     const { isDesktop } = useDevice();
