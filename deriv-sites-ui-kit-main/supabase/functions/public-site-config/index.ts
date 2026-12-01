@@ -46,6 +46,16 @@ type RuntimeSiteConfigResponse = {
     bestBots?: boolean;
     copyTrading?: boolean;
     percentageTool?: boolean;
+    // TradersPulse preset tabs. Omitted (undefined) means "this site has no
+    // opinion", which the runtime resolves to disabled.
+    aiBots?: boolean;
+    aiDeveloper?: boolean;
+    dtrader?: boolean;
+    tickPulse?: boolean;
+    calculator?: boolean;
+    digitsAnalysis?: boolean;
+    hybridBots?: boolean;
+    tradePulse?: boolean;
   };
   pages: Array<{
     key: string;
@@ -194,6 +204,14 @@ const tryBuildResponseFromSnapshot = (
       chart: features && typeof features.chart === "boolean" ? features.chart : undefined,
       bestBots: features && typeof features.best_bots === "boolean" ? features.best_bots : undefined,
       copyTrading: features && typeof features.copy_trading === "boolean" ? features.copy_trading : undefined,
+      aiBots: features && typeof features.ai_bots === "boolean" ? features.ai_bots : undefined,
+      aiDeveloper: features && typeof features.ai_developer === "boolean" ? features.ai_developer : undefined,
+      dtrader: features && typeof features.dtrader === "boolean" ? features.dtrader : undefined,
+      tickPulse: features && typeof features.tick_pulse === "boolean" ? features.tick_pulse : undefined,
+      calculator: features && typeof features.calculator === "boolean" ? features.calculator : undefined,
+      digitsAnalysis: features && typeof features.digits_analysis === "boolean" ? features.digits_analysis : undefined,
+      hybridBots: features && typeof features.hybrid_bots === "boolean" ? features.hybrid_bots : undefined,
+      tradePulse: features && typeof features.trade_pulse === "boolean" ? features.trade_pulse : undefined,
       percentageTool:
         features && typeof features.percentage_tool === "boolean" ? features.percentage_tool : undefined,
     },
@@ -278,7 +296,7 @@ Deno.serve(async req => {
 
     const { data: site, error: siteError } = await supabaseAdmin
       .from("sites")
-      .select("id, name, status, organisation_id, active_template_version, deriv_mode, platform_deriv_app_id, requested_markup_rate")
+      .select("id, name, status, organisation_id, active_template_id, active_template_version, deriv_mode, platform_deriv_app_id, requested_markup_rate")
       .eq("id", domainRecord.site_id)
       .eq("status", "active")
       .maybeSingle();
@@ -438,7 +456,13 @@ Deno.serve(async req => {
     return json({
       schemaVersion: 1,
       tenantId: site.organisation_id,
-      template: { id: "deriv-bot", version: site.active_template_version || "1.0.0" },
+      // Previously hardcoded to "deriv-bot". A site now says which template it is
+      // built from; deriv-bot stays the fallback for rows written before the
+      // column existed, so no existing site changes identity here.
+      template: {
+        id: site.active_template_id || "deriv-bot",
+        version: site.active_template_version || "1.0.0",
+      },
       site: {
         id: site.id,
         name: settings?.site_name || site.name,
@@ -474,6 +498,14 @@ Deno.serve(async req => {
         bestBots: features?.best_bots ?? undefined,
         copyTrading: features?.copy_trading ?? undefined,
         percentageTool: features?.percentage_tool ?? undefined,
+        aiBots: features?.ai_bots ?? undefined,
+        aiDeveloper: features?.ai_developer ?? undefined,
+        dtrader: features?.dtrader ?? undefined,
+        tickPulse: features?.tick_pulse ?? undefined,
+        calculator: features?.calculator ?? undefined,
+        digitsAnalysis: features?.digits_analysis ?? undefined,
+        hybridBots: features?.hybrid_bots ?? undefined,
+        tradePulse: features?.trade_pulse ?? undefined,
       },
       pages: pages.map(page => ({
         key: page.page_key,

@@ -8,6 +8,28 @@ import { transaction_elements } from '../constants/transactions';
 import { getStoredItemsByKey, getStoredItemsByUser, setStoredItemsByKey } from '../utils/session-storage';
 import RootStore from './root-store';
 
+/**
+ * A rehearsed outcome for the AI-bot virtual gate.
+ *
+ * This is not a Deriv contract and never becomes one: buy_price and profit are
+ * pinned to 0 so a simulation can never be counted as a trade, and the virtual
+ * id is namespaced so it cannot collide with a real contract id.
+ */
+export type VirtualTransaction = {
+    virtual_id: string;
+    is_virtual: true;
+    display_name: string;
+    underlying_symbol: string;
+    contract_type: 'DIGITEVEN' | 'DIGITODD' | 'DIGITOVER' | 'DIGITUNDER' | 'DIGITMATCH' | 'DIGITDIFF';
+    entry_spot: string;
+    exit_spot: string;
+    currency: string;
+    outcome: 'won' | 'lost';
+    run_id: string;
+    buy_price: 0;
+    profit: 0;
+};
+
 type TTransaction = {
     type: string;
     data?: string | TContractInfo;
@@ -38,6 +60,9 @@ export default class TransactionsStore {
             transactions: computed,
             onBotContractEvent: action.bound,
             pushTransaction: action.bound,
+            pushVirtualTransaction: action.bound,
+            clearVirtualTransactions: action.bound,
+            virtual_transactions: observable,
             clear: action.bound,
             registerReactions: action.bound,
             recoverPendingContracts: action.bound,
@@ -54,6 +79,8 @@ export default class TransactionsStore {
     recovered_transactions: number[] = [];
     is_called_proposal_open_contract = false;
     is_transaction_details_modal_open = false;
+    /** Rehearsed AI-bot outcomes. Never Deriv contracts; see pushVirtualTransaction. */
+    virtual_transactions: VirtualTransaction[] = [];
 
     get transactions(): TTransaction[] {
         if (this.core?.client?.loginid) return this.elements[this.core?.client?.loginid] ?? [];
@@ -107,6 +134,45 @@ export default class TransactionsStore {
 
     onBotContractEvent(data: TContractInfo) {
         this.pushTransaction(data);
+    }
+
+    /**
+     * Records a rehearsed outcome from the AI bot's virtual gate.
+     *
+     * Deliberately kept out of `elements`. That list is typed as settled Deriv
+     * contracts and is read by the statement, the transaction panel and the
+     * journal; widening it to admit simulations would have forced a type guard
+     * into every one of those readers, and a guard that someone later forgets is
+     * exactly how a simulation ends up counted as a trade. A separate slice
+     * cannot be mistaken for a contract because it is not in that list at all.
+     *
+     * `accountKey` must match the signed-in account, so a stale call from another
+     * account's bot is dropped rather than misfiled.
+     */
+    pushVirtualTransaction(
+        data: Omit<VirtualTransaction, 'virtual_id' | 'is_virtual' | 'run_id' | 'buy_price' | 'profit'>,
+        accountKey: string
+    ) {
+        const current_account = this.core?.client?.loginid as string;
+        if (!accountKey || accountKey !== current_account) return;
+
+        const run_id = this.root_store.run_panel?.run_id;
+        const entry: VirtualTransaction = {
+            ...data,
+            virtual_id: `virtual-${run_id ?? 'session'}-${this.virtual_transactions.length}-${Math.random()
+                .toString(36)
+                .slice(2, 10)}`,
+            is_virtual: true,
+            run_id: run_id ?? '',
+            buy_price: 0,
+            profit: 0,
+        };
+        this.virtual_transactions = [entry, ...this.virtual_transactions].slice(0, 500);
+    }
+
+    /** Clears rehearsed outcomes, e.g. when switching account. */
+    clearVirtualTransactions() {
+        this.virtual_transactions = [];
     }
 
     pushTransaction(data: TContractInfo) {

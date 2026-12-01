@@ -38,6 +38,7 @@ import {
     LabelPairedLightbulbCaptionRegularIcon,
     LabelPairedMagnifyingGlassPlusCaptionRegularIcon,
     LabelPairedObjectsColumnCaptionRegularIcon,
+    LabelPairedPlayLgFillIcon,
     LabelPairedPuzzlePieceTwoCaptionBoldIcon,
 } from '@deriv/quill-icons/LabelPaired';
 import { LegacyGuide1pxIcon } from '@deriv/quill-icons/Legacy';
@@ -57,6 +58,16 @@ import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
 const Tutorial = lazy(() => import('../tutorials'));
+// TradersPulse panes. Kept lazy so a site that has not enabled one never pays
+// for it in the initial download.
+const RiskCalculator = lazy(() => import('../calculator'));
+const AIBotsPage = lazy(() => import('../ai-bots'));
+const AIDeveloperPage = lazy(() => import('../ai-developer'));
+const DTraderPage = lazy(() => import('../dtrader'));
+const TickPulsePage = lazy(() => import('../tick-pulse'));
+const CopyTradingPage = lazy(() => import('../copy-trading/copy-trading'));
+const DigitsAnalysisPage = lazy(() => import('../digits-analysis/digits-analysis'));
+const HybridBotsPage = lazy(() => import('../hybrid-bots'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -106,11 +117,41 @@ const AppWrapper = observer(() => {
     const show_scanner = isDomainFeatureEnabled('scanner');
     const show_auto_trades = isDomainFeatureEnabled('autoTrades');
     const show_combo = isDomainFeatureEnabled('comboTrades');
+
+    /**
+     * Per-site tab visibility for the TradersPulse tabs.
+     *
+     * The original four flags above are DomainFeatureFlags, a closed set. The
+     * appended tabs need one rule each and must default to OFF: a site that was
+     * configured before these tabs existed has no opinion about them, and
+     * showing a brand-new pane to existing traders would be a surprise release.
+     * `false` therefore means "this site has not opted in", not "you turned it
+     * off" — the flag is only meaningful on sites that enabled it.
+     *
+     * The panes below are written as `cond ? <div/> : null`. The four original
+     * panes use `cond && <div/>`, which widens the Tabs `label` prop to
+     * `false | Element` against its ReactElement type — four of the app's
+     * pre-existing errors. A JSX comment cannot be nested among these children
+     * either, since it evaluates to undefined, so notes go here instead.
+     */
+    const isTradersPulseTabVisible: Record<number, boolean> = {
+        [DBOT_TABS.AI_BOTS]: isDomainFeatureEnabled('aiBots'),
+        [DBOT_TABS.AI_DEVELOPER]: isDomainFeatureEnabled('aiDeveloper'),
+        [DBOT_TABS.DTRADER]: isDomainFeatureEnabled('dtrader'),
+        [DBOT_TABS.TICK_PULSE]: isDomainFeatureEnabled('tickPulse'),
+        [DBOT_TABS.COPY_TRADING]: isDomainFeatureEnabled('copyTrading'),
+        [DBOT_TABS.CALCULATOR]: isDomainFeatureEnabled('calculator'),
+        [DBOT_TABS.DIGITS_ANALYSIS]: isDomainFeatureEnabled('digitsAnalysis'),
+        [DBOT_TABS.HYBRID_BOTS]: isDomainFeatureEnabled('hybridBots'),
+        [DBOT_TABS.TRADE_PULSE]: isDomainFeatureEnabled('tradePulse'),
+    };
+
     const isMainTabVisible = (tab_index: number) => {
         if (tab_index === BOT_IDEAS) return show_bot_ideas;
         if (tab_index === SCANNER_TAB) return show_scanner;
         if (tab_index === AUTO_TRADES) return show_auto_trades;
         if (tab_index === COMBO) return show_combo;
+        if (tab_index in isTradersPulseTabVisible) return isTradersPulseTabVisible[tab_index] === true;
         return true;
     };
     const { isDesktop } = useDevice();
@@ -595,6 +636,172 @@ const AppWrapper = observer(() => {
                                     </Suspense>
                                 </div>
                             </div>
+                            {isTradersPulseTabVisible[DBOT_TABS.CALCULATOR] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <svg width='15' height='15' viewBox='0 0 24 24' fill='none'>
+                                                <path d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 4v4h10V6H7zm0 6v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2zM7 16v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2z' />
+                                            </svg>
+                                            <Localize i18n_default_text='Calculator' />
+                                        </>
+                                    }
+                                    id='id-calculator'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading calculator...')} />
+                                        }
+                                    >
+                                        <RiskCalculator />
+                                    </Suspense>
+                                </div>
+                            ) : null}
+                            {isTradersPulseTabVisible[DBOT_TABS.AI_BOTS] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <svg width='15' height='15' viewBox='0 0 24 24' fill='none'>
+                                                <path d='M12 2a1.75 1.75 0 1 1 0 3.5V7h4.5A3.5 3.5 0 0 1 20 10.5V12h1.5v3H20v2.5A3.5 3.5 0 0 1 16.5 21h-9A3.5 3.5 0 0 1 4 17.5V15H2.5v-3H4v-1.5A3.5 3.5 0 0 1 7.5 7H11V5.5A1.75 1.75 0 0 1 12 2zm-3 9.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8.5 17h7v1.5h-7V17z' />
+                                            </svg>
+                                            <Localize i18n_default_text='AI Bots' />
+                                        </>
+                                    }
+                                    id='id-ai-bots'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading ai bots...')} />
+                                        }
+                                    >
+                                        <AIBotsPage />
+                                    </Suspense>
+                                </div>
+                            ) : null}
+                            {isTradersPulseTabVisible[DBOT_TABS.AI_DEVELOPER] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <svg width='15' height='15' viewBox='0 0 24 24' fill='none'>
+                                                <path d='M12 2a4 4 0 0 1 4 4v1h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1V6a4 4 0 0 1 4-4zm-2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z' />
+                                            </svg>
+                                            <Localize i18n_default_text='AI Developer' />
+                                        </>
+                                    }
+                                    id='id-ai-developer'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading ai developer...')} />
+                                        }
+                                    >
+                                        <AIDeveloperPage />
+                                    </Suspense>
+                                </div>
+                            ) : null}
+                            {isTradersPulseTabVisible[DBOT_TABS.DTRADER] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <LabelPairedPlayLgFillIcon height='14px' width='14px' fill='var(--text-general)' />
+                                            <Localize i18n_default_text='DTrader' />
+                                        </>
+                                    }
+                                    id='id-dtrader'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading dtrader...')} />
+                                        }
+                                    >
+                                        <DTraderPage />
+                                    </Suspense>
+                                </div>
+                            ) : null}
+                            {isTradersPulseTabVisible[DBOT_TABS.TICK_PULSE] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <svg width='15' height='15' viewBox='0 0 24 24' fill='none'>
+                                                <path d='M12 2a10 10 0 1 0 10 10A10.01 10.01 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8.01 8.01 0 0 1-8 8zm-1.1-5.2L8.4 9.6 6.8 13H4.5v-2h1.1l2.8-5.8 2.6 5.4 2.1-3.8 1.8 3.2h4.6v2h-5.8l-.8-1.4-2 3.6z' />
+                                            </svg>
+                                            <Localize i18n_default_text='TickPulse' />
+                                        </>
+                                    }
+                                    id='id-tick-pulse'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading tickpulse...')} />
+                                        }
+                                    >
+                                        <TickPulsePage />
+                                    </Suspense>
+                                </div>
+                            ) : null}
+                            {isTradersPulseTabVisible[DBOT_TABS.COPY_TRADING] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <svg width='15' height='15' viewBox='0 0 24 24' fill='none'>
+                                                <path d='M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z' />
+                                            </svg>
+                                            <Localize i18n_default_text='Copy Trading' />
+                                        </>
+                                    }
+                                    id='id-copy-trading'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading copy trading...')} />
+                                        }
+                                    >
+                                        <CopyTradingPage />
+                                    </Suspense>
+                                </div>
+                            ) : null}
+                            {isTradersPulseTabVisible[DBOT_TABS.DIGITS_ANALYSIS] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <svg width='15' height='15' viewBox='0 0 24 24' fill='none'>
+                                                <path d='M3 3h4v18H3V3zm7 6h4v12h-4V9zm7-4h4v16h-4V5z' />
+                                            </svg>
+                                            <Localize i18n_default_text='Digits Analysis' />
+                                        </>
+                                    }
+                                    id='id-digits-analysis'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading digits analysis...')} />
+                                        }
+                                    >
+                                        <DigitsAnalysisPage />
+                                    </Suspense>
+                                </div>
+                            ) : null}
+                            {isTradersPulseTabVisible[DBOT_TABS.HYBRID_BOTS] ? (
+                                <div
+                                    label={
+                                        <>
+                                            <svg width='15' height='15' viewBox='0 0 24 24' fill='none'>
+                                                <path d='M12 2a4 4 0 0 1 4 4v1h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1V6a4 4 0 0 1 4-4zm-2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z' />
+                                            </svg>
+                                            <Localize i18n_default_text='Hybrid Bots' />
+                                        </>
+                                    }
+                                    id='id-hybrid-bots'
+                                >
+                                    <Suspense
+                                        fallback={
+                                            <ChunkLoader message={localize('Please wait, loading hybrid bots...')} />
+                                        }
+                                    >
+                                        <HybridBotsPage />
+                                    </Suspense>
+                                </div>
+                            ) : null}
                         </Tabs>
                         {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}
                     </div>

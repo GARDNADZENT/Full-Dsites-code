@@ -9,7 +9,16 @@ import brandConfig from '../../../../../brand.config.json';
 // support an additional domain — no other code changes required.
 // =============================================================================
 
-type DomainFeatureFlags = {
+/**
+ * Per-site feature switches.
+ *
+ * The first seven are the original Deriv-bot surfaces. Everything from `aiBots`
+ * down was added for the TradersPulse preset: those tabs are opt-in per site, so
+ * each one falls back to false when a site's runtime config says nothing about
+ * it. `getDomainConfig()` reads these from `runtime.features` / `runtime.tools`
+ * by key, so no schema change is needed to switch one on.
+ */
+export type DomainFeatureFlags = {
     botIdeas: boolean;
     scanner: boolean;
     printPopups: boolean;
@@ -17,6 +26,16 @@ type DomainFeatureFlags = {
     comboTrades: boolean;
     chart: boolean;
     tutorials: boolean;
+    // TradersPulse preset tabs (opt-in, default false).
+    aiBots: boolean;
+    aiDeveloper: boolean;
+    dtrader: boolean;
+    tickPulse: boolean;
+    copyTrading: boolean;
+    calculator: boolean;
+    digitsAnalysis: boolean;
+    hybridBots: boolean;
+    tradePulse: boolean;
 };
 
 type DomainUIConfig = {
@@ -68,6 +87,18 @@ const DEFAULT_DOMAIN_FEATURES: DomainFeatureFlags = {
     comboTrades: false,
     chart: true,
     tutorials: true,
+    // TradersPulse tabs are opt-in. This is the fallback used when no runtime
+    // config is available at all, so it must not enable a tab that a site's
+    // config has not asked for.
+    aiBots: false,
+    aiDeveloper: false,
+    dtrader: false,
+    tickPulse: false,
+    copyTrading: false,
+    calculator: false,
+    digitsAnalysis: false,
+    hybridBots: false,
+    tradePulse: false,
 };
 
 const DEFAULT_DOMAIN_UI: DomainUIConfig = {
@@ -126,6 +157,19 @@ export const getDomainConfig = (): DomainConfig => {
                 best_bots: 'bestBots',
                 copy_trading: 'copyTrading',
                 percentage_tool: 'percentageTool',
+                // TradersPulse keys. The runtime config from public-site-config
+                // is camelCase while these lookups are snake_case, so without
+                // these aliases every new tab resolved to its fallback and could
+                // never be switched on -- the flag would be set in the database
+                // and emitted correctly, and still do nothing.
+                ai_bots: 'aiBots',
+                ai_developer: 'aiDeveloper',
+                dtrader: 'dtrader',
+                tick_pulse: 'tickPulse',
+                calculator: 'calculator',
+                digits_analysis: 'digitsAnalysis',
+                hybrid_bots: 'hybridBots',
+                trade_pulse: 'tradePulse',
             };
             return tool?.enabled ?? runtime.features?.[key] ?? runtime.features?.[aliases[key]] ?? fallback;
         };
@@ -142,6 +186,17 @@ export const getDomainConfig = (): DomainConfig => {
                 comboTrades: enabled('combo_trades', false),
                 chart: enabled('chart', true),
                 tutorials: enabled('tutorials', true),
+                // TradersPulse tabs default to false: a site configured before
+                // these existed has no opinion, and must not gain a new pane.
+                aiBots: enabled('ai_bots', false),
+                aiDeveloper: enabled('ai_developer', false),
+                dtrader: enabled('dtrader', false),
+                tickPulse: enabled('tick_pulse', false),
+                copyTrading: enabled('copy_trading', false),
+                calculator: enabled('calculator', false),
+                digitsAnalysis: enabled('digits_analysis', false),
+                hybridBots: enabled('hybrid_bots', false),
+                tradePulse: enabled('trade_pulse', false),
             },
             ui: {
                 ...DEFAULT_DOMAIN_UI,

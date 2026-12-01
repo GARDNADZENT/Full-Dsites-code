@@ -2,9 +2,25 @@ import { findValueByKeyRecursively, formatTime, getRoundedNumber, isEmptyObject 
 import { getLocalizedErrorMessage } from '@/constants/backend-error-messages';
 import { config } from '@/external/bot-skeleton/constants';
 import { localize } from '@deriv-com/translations';
-import { getSymbolRequestField, removeUndefinedFields } from '../../api/options-request';
 import { observer as globalObserver } from '../../../utils/observer';
 import { error as logError } from './broadcast';
+
+const DIGIT_BARRIER_CONTRACT_TYPES = ['DIGITOVER', 'DIGITUNDER', 'DIGITMATCH', 'DIGITDIFF'];
+const SELECTED_TICK_CONTRACT_TYPES = ['TICKLOW', 'TICKHIGH'];
+const NO_BARRIER_CONTRACT_TYPES = [
+    'DIGITEVEN',
+    'DIGITODD',
+    'CALL',
+    'PUT',
+    'CALLE',
+    'PUTE',
+    'RUNHIGH',
+    'RUNLOW',
+    'RESETCALL',
+    'RESETPUT',
+    'ASIANU',
+    'ASIAND',
+];
 
 export const tradeOptionToProposal = (trade_option, purchase_reference) =>
     trade_option.contractTypes.map(type => {
@@ -16,19 +32,19 @@ export const tradeOptionToProposal = (trade_option, purchase_reference) =>
             duration: trade_option.duration,
             duration_unit: trade_option.duration_unit,
             multiplier: trade_option.multiplier,
-            ...getSymbolRequestField(trade_option.symbol),
             passthrough: {
                 contract_type: type,
                 purchase_reference,
             },
             proposal: 1,
+            underlying_symbol: trade_option.symbol,
         };
-        if (trade_option.prediction !== undefined) {
+        if (SELECTED_TICK_CONTRACT_TYPES.includes(type) && trade_option.prediction !== undefined) {
             proposal.selected_tick = trade_option.prediction;
         }
-        if (!['TICKLOW', 'TICKHIGH'].includes(type) && trade_option.prediction !== undefined) {
+        if (DIGIT_BARRIER_CONTRACT_TYPES.includes(type) && trade_option.prediction !== undefined) {
             proposal.barrier = trade_option.prediction;
-        } else if (trade_option.barrierOffset !== undefined) {
+        } else if (!NO_BARRIER_CONTRACT_TYPES.includes(type) && trade_option.barrierOffset !== undefined) {
             proposal.barrier = trade_option.barrierOffset;
         }
         if (trade_option.secondBarrierOffset !== undefined) {
@@ -41,7 +57,7 @@ export const tradeOptionToProposal = (trade_option, purchase_reference) =>
         if (!isEmptyObject(trade_option.limit_order)) {
             proposal.limit_order = trade_option.limit_order;
         }
-        return removeUndefinedFields(proposal);
+        return proposal;
     });
 
 export const tradeOptionToBuy = (contract_type, trade_option) => {
@@ -56,15 +72,15 @@ export const tradeOptionToBuy = (contract_type, trade_option) => {
             duration: trade_option.duration,
             duration_unit: trade_option.duration_unit,
             multiplier: trade_option.multiplier,
-            ...getSymbolRequestField(trade_option.symbol),
+            underlying_symbol: trade_option.symbol,
         },
     };
-    if (trade_option.prediction !== undefined) {
+    if (SELECTED_TICK_CONTRACT_TYPES.includes(contract_type) && trade_option.prediction !== undefined) {
         buy.parameters.selected_tick = trade_option.prediction;
     }
-    if (!['TICKLOW', 'TICKHIGH'].includes(contract_type) && trade_option.prediction !== undefined) {
+    if (DIGIT_BARRIER_CONTRACT_TYPES.includes(contract_type) && trade_option.prediction !== undefined) {
         buy.parameters.barrier = trade_option.prediction;
-    } else if (trade_option.barrierOffset !== undefined) {
+    } else if (!NO_BARRIER_CONTRACT_TYPES.includes(contract_type) && trade_option.barrierOffset !== undefined) {
         buy.parameters.barrier = trade_option.barrierOffset;
     }
     if (trade_option.secondBarrierOffset !== undefined) {
@@ -105,7 +121,7 @@ export const tradeOptionToBuy = (contract_type, trade_option) => {
         buy.parameters.duration_unit = undefined;
         buy.parameters.growth_rate = trade_option.growth_rate;
     }
-    return removeUndefinedFields(buy);
+    return buy;
 };
 
 export const getDirection = ticks => {

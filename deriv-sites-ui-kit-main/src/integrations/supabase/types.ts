@@ -415,6 +415,14 @@ export type Database = {
       }
       site_features: {
         Row: {
+          ai_bots: boolean | null
+          ai_developer: boolean | null
+          calculator: boolean | null
+          digits_analysis: boolean | null
+          dtrader: boolean | null
+          hybrid_bots: boolean | null
+          tick_pulse: boolean | null
+          trade_pulse: boolean | null
           auto_trades: boolean
           best_bots: boolean
           bot_ideas: boolean
@@ -430,6 +438,14 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ai_bots?: boolean | null
+          ai_developer?: boolean | null
+          calculator?: boolean | null
+          digits_analysis?: boolean | null
+          dtrader?: boolean | null
+          hybrid_bots?: boolean | null
+          tick_pulse?: boolean | null
+          trade_pulse?: boolean | null
           auto_trades?: boolean
           best_bots?: boolean
           bot_ideas?: boolean
@@ -445,6 +461,14 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_bots?: boolean | null
+          ai_developer?: boolean | null
+          calculator?: boolean | null
+          digits_analysis?: boolean | null
+          dtrader?: boolean | null
+          hybrid_bots?: boolean | null
+          tick_pulse?: boolean | null
+          trade_pulse?: boolean | null
           auto_trades?: boolean
           best_bots?: boolean
           bot_ideas?: boolean
