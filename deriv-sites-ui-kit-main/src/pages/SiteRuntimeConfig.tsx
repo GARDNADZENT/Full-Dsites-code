@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -177,6 +177,18 @@ const featureItems: Array<{ key: keyof SiteFeaturesInput; label: string }> = [
 
 const SiteRuntimeConfig = () => {
   const { siteId = "" } = useParams();
+  /**
+   * Which tab to open, so the sidebar can deep-link straight into Branding or
+   * Bots instead of making people find the site and then click a tab.
+   * Falls back to branding, and ignores an unknown value rather than rendering
+   * an empty panel.
+   */
+  const [searchParams] = useSearchParams();
+  const CONFIG_TABS = ["branding", "features", "pages", "domain", "deriv", "bots", "tools", "publish"] as const;
+  const requestedTab = searchParams.get("tab");
+  const initialTab = CONFIG_TABS.includes((requestedTab ?? "") as (typeof CONFIG_TABS)[number])
+    ? (requestedTab as string)
+    : "branding";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -813,7 +825,7 @@ const SiteRuntimeConfig = () => {
         </Card>
       ) : null}
 
-      <Tabs defaultValue="branding" className="space-y-4">
+      <Tabs key={initialTab} defaultValue={initialTab} className="space-y-4">
         <TabsList className="bg-white/5 border border-white/10 h-auto flex-wrap justify-start">
           <TabsTrigger value="branding">Branding</TabsTrigger>
           <TabsTrigger value="features">Features</TabsTrigger>

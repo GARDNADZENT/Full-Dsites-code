@@ -1,29 +1,12 @@
 import { useState } from "react";
-import { Menu, Globe, Link2, Rocket, DollarSign, Wallet, Bell, Bot, Headphones, Settings, LogOut, LayoutGrid, Sparkles } from "lucide-react";
+import { Menu, LogOut, LayoutGrid } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { usePrimarySite } from "@/hooks/usePrimarySite";
+import { NAV_ITEMS, resolveNavPath } from "@/lib/nav-items";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-
-interface NavItem {
-  icon: React.ElementType;
-  label: string;
-  path: string;
-  notification?: boolean;
-}
-
-const navItems: NavItem[] = [
-  { icon: Globe, label: "Sites", path: "/" },
-  { icon: Sparkles, label: "Dashboard", path: "/dashboard" },
-  { icon: Link2, label: "Domains", path: "/domains" },
-  { icon: Rocket, label: "Deployments", path: "/deployments" },
-  { icon: DollarSign, label: "Commissions", path: "/commissions" },
-  { icon: Wallet, label: "Payouts", path: "/payouts" },
-  { icon: Bot, label: "XML Bots", path: "/xml-bots" },
-  { icon: Headphones, label: "Support", path: "/support" },
-  { icon: Settings, label: "Settings", path: "/settings" },
-];
 
 const MobileNav = () => {
   const [open, setOpen] = useState(false);
@@ -31,6 +14,7 @@ const MobileNav = () => {
   const navigate = useNavigate();
   const { signOut, user } = useAuth();
   const { toast } = useToast();
+  const { site } = usePrimarySite();
 
   const handleSignOut = async () => {
     await signOut();
@@ -46,7 +30,6 @@ const MobileNav = () => {
     setOpen(false);
   };
 
-  const filteredNavItems = navItems;
 
   return (
     <div className="lg:hidden fixed top-0 left-0 right-0 z-50 sidebar-bg border-b border-sidebar-border">
@@ -78,26 +61,22 @@ const MobileNav = () => {
 
               {/* Navigation */}
               <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-                {filteredNavItems.map((item) => {
-                  const isActive = location.pathname === item.path;
+                {NAV_ITEMS.map((item) => {
+                  const to = resolveNavPath(item, site?.id ?? null);
+                  const [pathname, search] = to.split("?");
+                  const isActive = location.pathname === pathname && (!search || location.search.includes(search));
                   return (
                     <Link
                       key={item.label}
-                      to={item.path}
+                      to={to}
                       onClick={handleNavClick}
-                      className={cn(
-                        "nav-item relative",
-                        isActive && "nav-item-active"
-                      )}
+                      className={cn("nav-item relative", isActive && "nav-item-active")}
                     >
                       <div className={cn(
                         "w-8 h-8 rounded-lg flex items-center justify-center",
                         isActive ? "gradient-purple glow-purple-subtle" : "bg-muted/50"
                       )}>
-                        <item.icon className={cn(
-                          "w-4 h-4",
-                          isActive ? "text-foreground" : "text-muted-foreground"
-                        )} />
+                        <item.icon className={cn("w-4 h-4", isActive ? "text-foreground" : "text-muted-foreground")} />
                       </div>
                       <span className={cn(
                         "text-sm font-medium",
@@ -105,14 +84,6 @@ const MobileNav = () => {
                       )}>
                         {item.label}
                       </span>
-                      
-                      {item.notification && (
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-notification-red" />
-                      )}
-                      
-                      {isActive && (
-                        <Sparkles className="w-3.5 h-3.5 text-primary ml-auto" />
-                      )}
                     </Link>
                   );
                 })}
