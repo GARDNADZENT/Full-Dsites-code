@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
-  Bot,
   Check,
   Copy,
   ExternalLink,
@@ -21,6 +20,8 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import ReadinessPanel from "@/components/sites/ReadinessPanel";
+import { BrandingEditor } from "@/components/branding/BrandingEditor";
+import { BotsPanel } from "@/components/bots/BotsPanel";
 import StatusPill from "@/components/sites/StatusPill";
 import { getSitePrimaryHostname } from "@/lib/domain-utils";
 import { resolveOperationalState } from "@/lib/site-status";
@@ -79,14 +80,11 @@ import {
   retryDeployment,
   rollbackSite,
   setSiteTool,
-  type SiteBotsManifestInput,
   type SiteDerivAppInput,
   type SiteDomainInput,
   type SiteFeaturesInput,
   type SitePageInput,
   type SiteSettingsInput,
-  syncSiteBotsManifestFromXmlBots,
-  upsertSiteBotsManifest,
   upsertSiteDerivApp,
   upsertSiteDomain,
   upsertSiteFeatures,
@@ -177,6 +175,18 @@ const featureItems: Array<{ key: keyof SiteFeaturesInput; label: string }> = [
 
 const SiteRuntimeConfig = () => {
   const { siteId = "" } = useParams();
+  /**
+   * Which tab to open, so the sidebar can deep-link straight into Branding or
+   * Bots instead of making people find the site and then click a tab.
+   * Falls back to branding, and ignores an unknown value rather than rendering
+   * an empty panel.
+   */
+  const [searchParams] = useSearchParams();
+  const CONFIG_TABS = ["branding", "features", "pages", "domain", "deriv", "bots", "tools", "publish"] as const;
+  const requestedTab = searchParams.get("tab");
+  const initialTab = CONFIG_TABS.includes((requestedTab ?? "") as (typeof CONFIG_TABS)[number])
+    ? (requestedTab as string)
+    : "branding";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -186,7 +196,6 @@ const SiteRuntimeConfig = () => {
   const [derivAppForm, setDerivAppForm] = useState<SiteDerivAppInput>(emptyDerivApp);
   const [domainForm, setDomainForm] = useState<SiteDomainInput>(emptyDomain);
   const [customCssVarsText, setCustomCssVarsText] = useState("{}");
-  const [manifestForm, setManifestForm] = useState<SiteBotsManifestInput>([]);
   const [showPreview, setShowPreview] = useState(false);
   const [derivMode, setDerivMode] = useState<"platform_managed" | "custom">("platform_managed");
   const [derivMarkup, setDerivMarkup] = useState<number>(DEFAULT_MARKUP_RATE);
@@ -388,19 +397,6 @@ const SiteRuntimeConfig = () => {
       ssl_status: data.domain?.ssl_status || "",
     });
 
-    setManifestForm(
-      data.botsManifest.map(bot => ({
-        id: bot.id,
-        bot_id: bot.bot_id || "",
-        display_name: bot.display_name,
-        description: bot.description || "",
-        file_path: bot.file_path || "",
-        thumbnail_url: bot.thumbnail_url || "",
-        category: bot.category || "",
-        display_order: bot.display_order,
-        is_active: bot.is_active,
-      })),
-    );
   }, [data]);
 
   const refreshConfig = async () => {
@@ -596,50 +592,6 @@ const SiteRuntimeConfig = () => {
     onError: err => toast.error(err instanceof Error ? err.message : "Rollback failed"),
   });
 
-  const syncManifestMutation = useMutation({
-    mutationFn: () => syncSiteBotsManifestFromXmlBots(siteId),
-    onSuccess: async manifestRows => {
-      setManifestForm(
-        manifestRows.map(bot => ({
-          id: bot.id,
-          bot_id: bot.bot_id || "",
-          display_name: bot.display_name,
-          description: bot.description || "",
-          file_path: bot.file_path || "",
-          thumbnail_url: bot.thumbnail_url || "",
-          category: bot.category || "",
-          display_order: bot.display_order,
-          is_active: bot.is_active,
-        })),
-      );
-      toast.success("Bot manifest synced from XML bots");
-      await refreshConfig();
-    },
-    onError: err => toast.error(err instanceof Error ? err.message : "Failed to sync bot manifest"),
-  });
-
-  const saveManifestMutation = useMutation({
-    mutationFn: () => upsertSiteBotsManifest(siteId, manifestForm),
-    onSuccess: async manifestRows => {
-      setManifestForm(
-        manifestRows.map(bot => ({
-          id: bot.id,
-          bot_id: bot.bot_id || "",
-          display_name: bot.display_name,
-          description: bot.description || "",
-          file_path: bot.file_path || "",
-          thumbnail_url: bot.thumbnail_url || "",
-          category: bot.category || "",
-          display_order: bot.display_order,
-          is_active: bot.is_active,
-        })),
-      );
-      toast.success("Bot manifest saved");
-      await refreshConfig();
-    },
-    onError: err => toast.error(err instanceof Error ? err.message : "Failed to save bot manifest"),
-  });
-
   const lastPublished = useMemo(
     () => data?.publishVersions.find(version => version.status === "published") || null,
     [data],
@@ -813,7 +765,7 @@ const SiteRuntimeConfig = () => {
         </Card>
       ) : null}
 
-      <Tabs defaultValue="branding" className="space-y-4">
+      <Tabs key={initialTab} defaultValue={initialTab} className="space-y-4">
         <TabsList className="bg-white/5 border border-white/10 h-auto flex-wrap justify-start">
           <TabsTrigger value="branding">Branding</TabsTrigger>
           <TabsTrigger value="features">Features</TabsTrigger>
@@ -826,62 +778,15 @@ const SiteRuntimeConfig = () => {
         </TabsList>
 
         <TabsContent value="branding">
-          <Card className="bg-panel-bg border-white/10">
-            <CardHeader>
-              <CardTitle className="text-foreground text-lg flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-primary" />
-                Branding & Theme
-              </CardTitle>
-              <CardDescription>These values feed the public runtime branding payload.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Site Name">
-                  <Input value={settingsForm.site_name || ""} onChange={e => setSettingsForm(prev => ({ ...prev, site_name: e.target.value }))} />
-                </Field>
-                <Field label="Logo URL">
-                  <Input value={settingsForm.logo_url || ""} onChange={e => setSettingsForm(prev => ({ ...prev, logo_url: e.target.value }))} />
-                </Field>
-                <Field label="Favicon URL">
-                  <Input value={settingsForm.favicon_url || ""} onChange={e => setSettingsForm(prev => ({ ...prev, favicon_url: e.target.value }))} />
-                </Field>
-                <Field label="Primary Color">
-                  <Input value={settingsForm.primary_color || ""} onChange={e => setSettingsForm(prev => ({ ...prev, primary_color: e.target.value }))} placeholder="#00c2ff" />
-                </Field>
-                <Field label="Secondary Color">
-                  <Input value={settingsForm.secondary_color || ""} onChange={e => setSettingsForm(prev => ({ ...prev, secondary_color: e.target.value }))} />
-                </Field>
-                <Field label="Accent Color">
-                  <Input value={settingsForm.accent_color || ""} onChange={e => setSettingsForm(prev => ({ ...prev, accent_color: e.target.value }))} />
-                </Field>
-                <Field label="Header Background Color">
-                  <Input value={settingsForm.header_bg_color || ""} onChange={e => setSettingsForm(prev => ({ ...prev, header_bg_color: e.target.value }))} />
-                </Field>
-                <Field label="Header Text Color">
-                  <Input value={settingsForm.header_text_color || ""} onChange={e => setSettingsForm(prev => ({ ...prev, header_text_color: e.target.value }))} />
-                </Field>
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 p-4">
-                <div>
-                  <p className="text-sm font-medium text-foreground">Dark mode default</p>
-                  <p className="text-xs text-muted-foreground">Controls the default site appearance for future runtime consumers.</p>
-                </div>
-                <Switch checked={settingsForm.dark_mode_default ?? true} onCheckedChange={checked => setSettingsForm(prev => ({ ...prev, dark_mode_default: checked }))} />
-              </div>
-
-              <Field label="Custom CSS Vars JSON">
-                <Textarea value={customCssVarsText} onChange={e => setCustomCssVarsText(e.target.value)} className="min-h-[160px]" />
-              </Field>
-
-              <div className="flex justify-end">
-                <Button onClick={() => settingsMutation.mutate()} disabled={settingsMutation.isPending}>
-                  <Save className="w-4 h-4 mr-2" />
-                  {settingsMutation.isPending ? "Saving..." : "Save Branding"}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <BrandingEditor
+            siteId={siteId}
+            form={settingsForm}
+            onChange={patch => setSettingsForm(prev => ({ ...prev, ...patch }))}
+            customCssVarsText={customCssVarsText}
+            onCustomCssVarsChange={setCustomCssVarsText}
+            onSave={() => settingsMutation.mutate()}
+            isSaving={settingsMutation.isPending}
+          />
         </TabsContent>
 
         <TabsContent value="features">
@@ -1391,106 +1296,7 @@ const SiteRuntimeConfig = () => {
         </TabsContent>
 
         <TabsContent value="bots">
-          <Card className="bg-panel-bg border-white/10">
-            <CardHeader>
-              <CardTitle className="text-foreground text-lg flex items-center gap-2">
-                <Bot className="w-5 h-5 text-primary" />
-                Bot Manifest
-              </CardTitle>
-              <CardDescription>
-                `xml_bots` remains the main upload source. This page only syncs and edits frontend-safe manifest metadata.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="flex flex-wrap justify-end gap-3">
-                <Button variant="outline" onClick={() => syncManifestMutation.mutate()} disabled={syncManifestMutation.isPending}>
-                  {syncManifestMutation.isPending ? "Syncing..." : "Sync Bot Manifest From XML Bots"}
-                </Button>
-                <Button onClick={() => saveManifestMutation.mutate()} disabled={saveManifestMutation.isPending || manifestForm.length === 0}>
-                  <Save className="w-4 h-4 mr-2" />
-                  {saveManifestMutation.isPending ? "Saving..." : "Save Bot Manifest"}
-                </Button>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-medium text-foreground mb-3">XML Bots Source</h3>
-                {data.xmlBots.length > 0 ? (
-                  <div className="space-y-2">
-                    {data.xmlBots.map(bot => (
-                      <div key={bot.id} className="rounded-lg border border-white/10 bg-white/5 p-3 flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm text-foreground">{bot.file_name}</p>
-                          <p className="text-xs text-muted-foreground">{bot.file_path}</p>
-                        </div>
-                        <span className="text-xs text-muted-foreground">Order {bot.display_order}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No XML bots uploaded for this site yet.</p>
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-sm font-medium text-foreground mb-3">Public Manifest Rows</h3>
-                {manifestForm.length > 0 ? (
-                  <div className="space-y-3">
-                    {manifestForm.map((bot, index) => (
-                      <div key={bot.id || `${bot.file_path}-${index}`} className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-3">
-                        <div className="grid gap-3 md:grid-cols-4">
-                          <Field label="Display Name">
-                            <Input
-                              value={bot.display_name}
-                              onChange={e => {
-                                const next = [...manifestForm];
-                                next[index] = { ...next[index], display_name: e.target.value };
-                                setManifestForm(next);
-                              }}
-                            />
-                          </Field>
-                          <Field label="Category">
-                            <Input
-                              value={bot.category || ""}
-                              onChange={e => {
-                                const next = [...manifestForm];
-                                next[index] = { ...next[index], category: e.target.value };
-                                setManifestForm(next);
-                              }}
-                            />
-                          </Field>
-                          <Field label="Display Order">
-                            <Input
-                              type="number"
-                              value={bot.display_order}
-                              onChange={e => {
-                                const next = [...manifestForm];
-                                next[index] = { ...next[index], display_order: Number(e.target.value) || 0 };
-                                setManifestForm(next);
-                              }}
-                            />
-                          </Field>
-                          <div className="flex items-center justify-between rounded-md border border-white/10 px-3 py-2 md:self-end">
-                            <span className="text-sm text-foreground">Active</span>
-                            <Switch
-                              checked={bot.is_active ?? true}
-                              onCheckedChange={checked => {
-                                const next = [...manifestForm];
-                                next[index] = { ...next[index], is_active: checked };
-                                setManifestForm(next);
-                              }}
-                            />
-                          </div>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{bot.file_path || "No file path"}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No public manifest rows yet. Sync from XML bots to create them.</p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+          <BotsPanel siteId={siteId} config={data} onChanged={refreshConfig} />
         </TabsContent>
 
         <TabsContent value="tools">

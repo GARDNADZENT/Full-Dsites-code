@@ -233,38 +233,86 @@ export type Database = {
       }
       sites: {
         Row: {
+          active_configuration_version: number | null
+          active_template_id: string | null
+          active_template_version: string | null
+          configuration_status: string
           created_at: string
+          created_by_admin_id: string | null
+          default_language: string
           deleted_bot_name: string | null
+          deployment_disabled: boolean
           deriv_affiliate_id: string | null
+          deriv_mode: string
+          description: string | null
           domain_id: string | null
           id: string
+          internal_name: string | null
           name: string
+          organisation_id: string
+          owner_deriv_loginid: string | null
           pending_reason: string | null
+          platform_deriv_app_id: string | null
+          platform_fee_rate: number
+          requested_markup_rate: number
           status: string
+          target_region: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          active_configuration_version?: number | null
+          active_template_id?: string | null
+          active_template_version?: string | null
+          configuration_status?: string
           created_at?: string
+          created_by_admin_id?: string | null
+          default_language?: string
           deleted_bot_name?: string | null
+          deployment_disabled?: boolean
           deriv_affiliate_id?: string | null
+          deriv_mode?: string
+          description?: string | null
           domain_id?: string | null
           id?: string
+          internal_name?: string | null
           name: string
+          organisation_id?: string
+          owner_deriv_loginid?: string | null
           pending_reason?: string | null
+          platform_deriv_app_id?: string | null
+          platform_fee_rate?: number
+          requested_markup_rate?: number
           status?: string
+          target_region?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          active_configuration_version?: number | null
+          active_template_id?: string | null
+          active_template_version?: string | null
+          configuration_status?: string
           created_at?: string
+          created_by_admin_id?: string | null
+          default_language?: string
           deleted_bot_name?: string | null
+          deployment_disabled?: boolean
           deriv_affiliate_id?: string | null
+          deriv_mode?: string
+          description?: string | null
           domain_id?: string | null
           id?: string
+          internal_name?: string | null
           name?: string
+          organisation_id?: string
+          owner_deriv_loginid?: string | null
           pending_reason?: string | null
+          platform_deriv_app_id?: string | null
+          platform_fee_rate?: number
+          requested_markup_rate?: number
           status?: string
+          target_region?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -335,8 +383,11 @@ export type Database = {
         Row: {
           created_at: string
           deriv_app_id: string | null
+          deriv_mode: string
           id: string
+          markup_percentage: number
           oauth_client_id: string | null
+          platform_deriv_app_id: string | null
           redirect_uri: string | null
           site_id: string
           updated_at: string
@@ -344,8 +395,11 @@ export type Database = {
         Insert: {
           created_at?: string
           deriv_app_id?: string | null
+          deriv_mode?: string
           id?: string
+          markup_percentage?: number
           oauth_client_id?: string | null
+          platform_deriv_app_id?: string | null
           redirect_uri?: string | null
           site_id: string
           updated_at?: string
@@ -353,8 +407,11 @@ export type Database = {
         Update: {
           created_at?: string
           deriv_app_id?: string | null
+          deriv_mode?: string
           id?: string
+          markup_percentage?: number
           oauth_client_id?: string | null
+          platform_deriv_app_id?: string | null
           redirect_uri?: string | null
           site_id?: string
           updated_at?: string
@@ -369,6 +426,96 @@ export type Database = {
           },
         ]
       }
+      site_commission_ledger: {
+        Row: {
+          account_type: string
+          applied_markup_rate: number | null
+          attribution_status: string
+          client_loginid: string | null
+          contract_id: string | null
+          currency: string
+          deriv_app_id: string
+          external_transaction_id: string
+          gross_markup_amount: number
+          id: string
+          is_simulated: boolean
+          markup_basis: string
+          organisation_id: string | null
+          owner_net_amount: number
+          paid_at: string | null
+          payout_reference: string | null
+          payout_status: string
+          platform_deriv_app_id: string | null
+          platform_fee_rate: number
+          raw_payload: Json
+          site_id: string | null
+          superuser_fee_amount: number
+          synchronized_at: string
+          traded_at: string
+        }
+        Insert: {
+          account_type?: string
+          applied_markup_rate?: number | null
+          attribution_status?: string
+          client_loginid?: string | null
+          contract_id?: string | null
+          currency?: string
+          deriv_app_id?: string
+          external_transaction_id?: string
+          gross_markup_amount?: number
+          id?: string
+          is_simulated?: boolean
+          markup_basis?: string
+          organisation_id?: string | null
+          owner_net_amount?: number
+          paid_at?: string | null
+          payout_reference?: string | null
+          payout_status?: string
+          platform_deriv_app_id?: string | null
+          platform_fee_rate?: number
+          raw_payload?: Json
+          site_id?: string | null
+          superuser_fee_amount?: number
+          synchronized_at?: string
+          traded_at?: string
+        }
+        Update: {
+          account_type?: string
+          applied_markup_rate?: number | null
+          attribution_status?: string
+          client_loginid?: string | null
+          contract_id?: string | null
+          currency?: string
+          deriv_app_id?: string
+          external_transaction_id?: string
+          gross_markup_amount?: number
+          id?: string
+          is_simulated?: boolean
+          markup_basis?: string
+          organisation_id?: string | null
+          owner_net_amount?: number
+          paid_at?: string | null
+          payout_reference?: string | null
+          payout_status?: string
+          platform_deriv_app_id?: string | null
+          platform_fee_rate?: number
+          raw_payload?: Json
+          site_id?: string | null
+          superuser_fee_amount?: number
+          synchronized_at?: string
+          traded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_commission_ledger_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+
       site_domains: {
         Row: {
           created_at: string

@@ -8,6 +8,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
 import Sites from "./pages/Sites";
+import SiteOverview from "./pages/SiteOverview";
 import Deployments from "./pages/Deployments";
 import SiteDeployments from "./pages/SiteDeployments";
 import Commissions from "./pages/Commissions";
@@ -48,7 +49,10 @@ const App = () => (
                     <Sidebar />
                     <main className="flex-1 lg:ml-[260px] flex flex-col pt-14 lg:pt-0">
                       <Routes>
-                        <Route path="/" element={<Sites />} />
+                        <Route path="/" element={<SiteOverview />} />
+                        {/* The list survives at /sites: one site today, but a second
+                            one will need somewhere to live. */}
+                        <Route path="/sites" element={<Sites />} />
                         <Route path="/welcome" element={<Index />} />
                         <Route path="/dashboard" element={<Dashboard />} />
                         <Route path="/domains" element={<Domains />} />

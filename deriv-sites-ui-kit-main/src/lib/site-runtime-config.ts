@@ -326,7 +326,12 @@ export async function upsertSiteDomain(siteId: string, input: SiteDomainInput) {
 }
 
 export async function upsertSiteBotsManifest(siteId: string, input: SiteBotsManifestInput) {
+  // `id` has to travel with the row: the table's only unique key is its primary
+  // key, so an upsert onConflict:"id" with no id present inserts a duplicate row
+  // instead of updating the edited one. That is how the manifest could end up
+  // with two rows for the same bot.
   const payload: TablesInsert<"site_bots_manifest">[] = input.map(bot => ({
+    ...(bot.id ? { id: bot.id } : {}),
     site_id: siteId,
     bot_id: bot.bot_id?.trim() || null,
     display_name: bot.display_name.trim(),
@@ -371,7 +376,10 @@ export async function syncSiteBotsManifestFromXmlBots(siteId: string) {
   const payload: TablesInsert<"site_bots_manifest">[] = xmlBotRows.map(bot => {
     const existing = existingByFilePath.get(bot.file_path);
     return {
-      id: existing?.id,
+      // Reuse the row we already have for this file so sync updates in place;
+      // a new id means a new row, and the manifest is keyed by file_path only by
+      // convention, not by a constraint.
+      ...(existing?.id ? { id: existing.id } : {}),
       site_id: siteId,
       bot_id: existing?.bot_id || bot.id,
       display_name: existing?.display_name || bot.file_name.replace(/\.xml$/i, ""),
@@ -387,6 +395,19 @@ export async function syncSiteBotsManifestFromXmlBots(siteId: string) {
   if (payload.length === 0) {
     return existingManifest || [];
   }
+
+  // A deleted XML bot should disappear from the manifest too; otherwise the
+  // public list keeps offering a file the runtime can no longer fetch.
+  const livePaths = new Set(xmlBotRows.map(bot => bot.file_path));
+  const staleIds = (existingManifest || [])
+    .filter(bot => !livePaths.has(bot.file_path || ""))
+    .map(bot => bot.id);
+
+  if (staleIds.length > 0) {
+    const { error: pruneError } = await supabase.from("site_bots_manifest").delete().in("id", staleIds);
+    if (pruneError) throw new Error(pruneError.message);
+  }
+
 
   const { data, error } = await supabase
     .from("site_bots_manifest")
@@ -657,4 +678,65 @@ export async function publishSiteToGitHub(siteId: string): Promise<GitHubPublish
   }
   if (!data) throw new Error("The publisher returned no result");
   return data;
+}
+
+/**
+ * Upload one bot XML and register it against the site.
+ *
+ * Lives next to the rest of the site config writes so the Bots screen does not
+ * have to reimplement the storage layout. The bucket's insert policy requires
+ * the first path segment to be the caller's user id.
+ *
+ * Returns the new xml_bots row, or null when the caller was signed out.
+ */
+export async function uploadSiteXmlBot(siteId: string, file: File): Promise<XmlBotRow | null> {
+  if (!/\.xml$/i.test(file.name)) throw new Error(`${file.name} is not an XML file.`);
+
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw new Error(authError.message);
+  const userId = auth.user?.id;
+  if (!userId) throw new Error("You are signed out. Reload and sign in again.");
+
+  const { data: lastBot, error: orderError } = await supabase
+    .from("xml_bots")
+    .select("display_order")
+    .eq("site_id", siteId)
+    .order("display_order", { ascending: false })
+    .limit(1);
+  if (orderError) throw new Error(orderError.message);
+
+  const nextOrder = (lastBot?.[0]?.display_order ?? -1) + 1;
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const filePath = `${userId}/${siteId}/${nextOrder}-${Date.now()}-${safeName}`;
+
+  const { error: uploadError } = await supabase.storage.from("xml-bots").upload(filePath, file);
+  if (uploadError) throw new Error(uploadError.message);
+
+  const { data, error } = await supabase
+    .from("xml_bots")
+    .insert({ user_id: userId, site_id: siteId, file_name: file.name, file_path: filePath, display_order: nextOrder })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/**
+ * Remove a bot, its manifest row and its stored file.
+ *
+ * Best-effort on the file: the database rows are what the runtime reads, so a
+ * storage hiccup should not leave a half-deleted bot in the list.
+ */
+export async function deleteSiteXmlBot(siteId: string, bot: XmlBotRow): Promise<void> {
+  const { error: manifestError } = await supabase
+    .from("site_bots_manifest")
+    .delete()
+    .eq("site_id", siteId)
+    .eq("file_path", bot.file_path);
+  if (manifestError) throw new Error(manifestError.message);
+
+  const { error } = await supabase.from("xml_bots").delete().eq("id", bot.id);
+  if (error) throw new Error(error.message);
+
+  await supabase.storage.from("xml-bots").remove([bot.file_path]);
 }

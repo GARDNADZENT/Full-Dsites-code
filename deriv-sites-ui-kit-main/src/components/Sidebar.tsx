@@ -1,48 +1,22 @@
-import { 
-  Globe, 
-  Link2, 
-  Rocket, 
-  DollarSign, 
-  Wallet, 
-  Bell, 
-  Bot, 
-  Headphones, 
-  Settings,
+import {
+  LayoutGrid,
   LogOut,
   Sparkles,
-  LayoutGrid,
-  Code
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-
-interface NavItem {
-  icon: React.ElementType;
-  label: string;
-  path: string;
-  notification?: boolean;
-}
-
-const navItems: NavItem[] = [
-  { icon: Globe, label: "Sites", path: "/" },
-  { icon: Sparkles, label: "Dashboard", path: "/dashboard" },
-  { icon: Link2, label: "Domains", path: "/domains" },
-  { icon: Rocket, label: "Deployments", path: "/deployments" },
-  { icon: DollarSign, label: "Commissions", path: "/commissions" },
-  { icon: Wallet, label: "Payouts", path: "/payouts" },
-  { icon: Bot, label: "XML Bots", path: "/xml-bots" },
-  { icon: Code, label: "API Platforms", path: "/api-platforms" },
-  { icon: Headphones, label: "Support", path: "/support" },
-  { icon: Settings, label: "Settings", path: "/settings" },
-];
+import { usePrimarySite } from "@/hooks/usePrimarySite";
+import { NAV_ITEMS, resolveNavPath, type NavItem } from "@/lib/nav-items";
 
 const Sidebar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { signOut, user } = useAuth();
   const { toast } = useToast();
+  // Every per-site editor resolves against the one site this panel administers.
+  const { site } = usePrimarySite();
 
   const handleSignOut = async () => {
     await signOut();
@@ -53,7 +27,34 @@ const Sidebar = () => {
     navigate('/auth');
   };
 
-  const filteredNavItems = navItems;
+  const primaryItems = NAV_ITEMS.filter(item => item.primary);
+  const secondaryItems = NAV_ITEMS.filter(item => !item.primary);
+
+  const renderItems = (items: NavItem[]) =>
+    items.map((item) => {
+      // A config tab is part of the active state: Branding and Bots both live on
+      // /sites/:id/config and would otherwise light up together.
+      const to = resolveNavPath(item, site?.id ?? null);
+      const [pathname, search] = to.split("?");
+      const isActive = location.pathname === pathname && (!search || location.search.includes(search));
+      return (
+        <Link key={item.label} to={to} className={cn("nav-item relative", isActive && "nav-item-active")}>
+          <div className={cn(
+            "w-8 h-8 rounded-lg flex items-center justify-center",
+            isActive ? "gradient-purple glow-purple-subtle" : "bg-muted/50"
+          )}>
+            <item.icon className={cn("w-4 h-4", isActive ? "text-foreground" : "text-muted-foreground")} />
+          </div>
+          <span className={cn(
+            "text-sm font-medium",
+            isActive ? "text-foreground" : "text-muted-foreground"
+          )}>
+            {item.label}
+          </span>
+          {isActive && <Sparkles className="w-3.5 h-3.5 text-primary ml-auto" />}
+        </Link>
+      );
+    });
 
   return (
     <aside className="hidden lg:flex w-[260px] h-screen sidebar-bg border-r border-sidebar-border flex-col fixed left-0 top-0">
@@ -77,45 +78,18 @@ const Sidebar = () => {
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        {filteredNavItems.map((item) => {
-          const isActive = location.pathname === item.path;
-          return (
-            <Link
-              key={item.label}
-              to={item.path}
-              className={cn(
-                "nav-item relative",
-                isActive && "nav-item-active"
-              )}
-            >
-              <div className={cn(
-                "w-8 h-8 rounded-lg flex items-center justify-center",
-                isActive ? "gradient-purple glow-purple-subtle" : "bg-muted/50"
-              )}>
-                <item.icon className={cn(
-                  "w-4 h-4",
-                  isActive ? "text-foreground" : "text-muted-foreground"
-                )} />
-              </div>
-              <span className={cn(
-                "text-sm font-medium",
-                isActive ? "text-foreground" : "text-muted-foreground"
-              )}>
-                {item.label}
-              </span>
-              
-              {/* Notification dot */}
-              {item.notification && (
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-notification-red" />
-              )}
-              
-              {/* Sparkle icon for active */}
-              {isActive && (
-                <Sparkles className="w-3.5 h-3.5 text-primary ml-auto" />
-              )}
-            </Link>
-          );
-        })}
+        {renderItems(primaryItems)}
+
+        {secondaryItems.length > 0 && (
+          <>
+            {/* Platform surfaces: only worth a visit when there is more than one
+                site, but not removed -- a second site still needs them. */}
+            <p className="px-2 pt-4 pb-1 text-[11px] uppercase tracking-wide text-muted-foreground/70">
+              Platform
+            </p>
+            {renderItems(secondaryItems)}
+          </>
+        )}
       </nav>
 
       {/* Bottom section */}
