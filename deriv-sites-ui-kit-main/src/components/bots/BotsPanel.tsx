@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bot, Eye, EyeOff, Loader2, RefreshCw, Save, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -61,6 +61,33 @@ export const BotsPanel = ({
 
   const [rows, setRows] = useState<ManifestDraft>(() => fromConfig(config));
   const [editing, setEditing] = useState(false);
+
+  /**
+   * Re-seed the draft when the saved manifest changes underneath us.
+   *
+   * Without this the list keeps rendering its first snapshot: upload a bot or
+   * delete one, the refetch lands, and the row you just removed is still on
+   * screen. Comparing content rather than array identity means a refetch that
+   * returns the same data does not throw away in-progress edits.
+   */
+  const configSignature = useMemo(
+    () =>
+      config.botsManifest
+        .map(
+          bot =>
+            `${bot.id}:${bot.is_active}:${bot.display_name}:${bot.display_order}:${bot.category ?? ""}:${bot.file_path ?? ""}`,
+        )
+        .join("|"),
+    [config.botsManifest],
+  );
+  const seededFrom = useRef(configSignature);
+
+  useEffect(() => {
+    if (editing) return;
+    if (seededFrom.current === configSignature) return;
+    seededFrom.current = configSignature;
+    setRows(fromConfig(config));
+  }, [configSignature, editing, config]);
 
   const dirtyCount = useMemo(
     () => rows.filter(row => !row.is_active).length,
