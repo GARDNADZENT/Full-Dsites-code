@@ -25,6 +25,7 @@ import Support from "./pages/Support";
 import ApiPlatforms from "./pages/ApiPlatforms";
 import SiteRuntimeConfig from "./pages/SiteRuntimeConfig";
 import SiteWizard from "./pages/SiteWizard";
+import TradePulseContent from "./pages/TradePulseContent";
 import Sidebar from "./components/Sidebar";
 import MobileNav from "./components/MobileNav";
 
@@ -61,6 +62,7 @@ const App = () => (
                         <Route path="/payouts" element={<Payouts />} />
                         <Route path="/platform-updates" element={<PlatformUpdates />} />
                         <Route path="/xml-bots" element={<XMLBots />} />
+                        <Route path="/tradepulse-content" element={<TradePulseContent />} />
                         <Route path="/settings" element={<Settings />} />
                         <Route path="/support" element={<Support />} />
                         <Route path="/api-platforms" element={<ApiPlatforms />} />
